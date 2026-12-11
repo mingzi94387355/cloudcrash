@@ -53,9 +53,12 @@
 3. 眼睛在地表以上（用 `MOTION_BLOCKING` 高度图判断，不是待在地洞/屋子里）；
 4. 视角俯仰角够大：
    - 人在云层下方（y <= 云端高度 + 4）→ **抬头** ≥ `look_up_angle`（默认 20°）；
-   - 人在云层上方（y > 云端高度 + 4）→ **低头** ≥ `look_up_angle`（俯视脚下的云海）。
+   - 人在云层上方（y > 云端高度 + 4）→ **低头** ≥ `look_up_angle`（俯视脚下的云海）；
+5. **视线没被挡住**：从眼睛沿着视线方向做一次射线检测（`Level.clip` + `ClipContext.Block.VISUAL`，
+   水不算），打到云端高度那一层之前不能撞到任何方块 —— 面前有山、树、屋顶、墙的时候不会弹窗。
 
-判断逻辑 `CloudSight.seesCloud(pitch, cloudY, eyeY, angle)` 是纯函数，方便单独测。
+判断逻辑 `CloudSight.seesCloud(pitch, cloudY, eyeY, angle)` 是纯函数，方便单独测；
+射线部分在 `CloudSight.hasClearPathToClouds(...)`，用的是原版 `level.clip`（跟准星选中方块同一套逻辑）。
 
 ### 为什么不用 `Minecraft.crash()`
 
