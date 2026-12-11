@@ -1,6 +1,9 @@
 package com.chapple.cloudcrash;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.CrashReport;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
@@ -66,13 +69,30 @@ public final class GenshinCrashScreen extends Screen {
                         GenshinTakeover.runAsync("Cloud Crash - launch", GenshinTakeover::launchGenshinNow))
                 .bounds(this.width / 2 - buttonWidth - 5, y, buttonWidth, 20)
                 .build());
-        this.addRenderableWidget(Button.builder(Component.literal("退出游戏"), button -> {
-                    if (this.minecraft != null) {
-                        this.minecraft.stop();
-                    }
-                })
+        this.addRenderableWidget(Button.builder(Component.literal("崩溃游戏"), button -> crashNow())
                 .bounds(this.width / 2 + 5, y, buttonWidth, 20)
-                .build());
+                .build(builder -> new RedButton(builder)));
+    }
+
+    /** 真的把游戏崩掉：写崩溃报告 + 退出（走原版崩溃流程）。 */
+    private void crashNow() {
+        LOGGER.info("[Cloud Crash] 你按下了“崩溃游戏”按钮，那就崩了");
+        Minecraft.crash(CrashReport.forThrowable(
+                new GenshinTakeover.CloudCrashException("你按下了“崩溃游戏”按钮"),
+                "Cloud Crash（手动崩溃）"));
+    }
+
+    /** 文字是红色的普通按钮 —— 原版按钮会把文字画成白色，所以得自己重画一遍。 */
+    private static final class RedButton extends Button {
+
+        private RedButton(Builder builder) {
+            super(builder);
+        }
+
+        @Override
+        public void renderString(GuiGraphics graphics, Font font, int color) {
+            super.renderString(graphics, font, 0xFF5555);
+        }
     }
 
     @Override
