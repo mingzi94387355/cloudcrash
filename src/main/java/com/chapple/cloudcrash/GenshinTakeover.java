@@ -114,9 +114,22 @@ public final class GenshinTakeover {
         }
     }
 
-    /** 报错之后一起做的事：先用浏览器放首歌，再启动原神。 */
+    /** 报错之后一起做的事：先用浏览器放首歌，等它真的播起来，再打开云原神。 */
     public static void react() {
         GenshinActions.openBrowser(VIDEO_URL);
+
+        // 云原神也是浏览器标签页，紧跟着打开会把 B 站挤到后台，后台标签页不让自动播放 ——
+        // 所以先让视频在“前台”播几秒，再去开云原神。
+        int delay = CloudConfig.videoDelaySeconds();
+        if (delay > 0) {
+            LOGGER.info("[Cloud Crash] 等 {} 秒让视频先播起来，再打开云原神", delay);
+            try {
+                Thread.sleep(delay * 1000L);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
         launchGenshinNow();
     }
 

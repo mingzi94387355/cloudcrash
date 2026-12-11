@@ -13,6 +13,7 @@ public final class CloudConfig {
     private static final ForgeConfigSpec.IntValue LOOK_UP_ANGLE;
     private static final ForgeConfigSpec.BooleanValue REACT_ENABLE;
     private static final ForgeConfigSpec.BooleanValue USE_CLOUD;
+    private static final ForgeConfigSpec.IntValue VIDEO_DELAY;
     private static final ForgeConfigSpec.ConfigValue<String> GENSHIN_PATH;
     private static final ForgeConfigSpec.BooleanValue PREFER_LAUNCHER;
 
@@ -36,6 +37,10 @@ public final class CloudConfig {
         USE_CLOUD = builder
                 .comment("默认打开云原神网页；false = 启动本地原神。")
                 .define("use_cloud", true);
+
+        VIDEO_DELAY = builder
+                .comment("先放歌几秒再打开云原神，免得 B 站被挤到后台不自动播放；0 = 不等待。")
+                .defineInRange("video_delay", 4, 0, 30);
 
         GENSHIN_PATH = builder
                 .comment("手动指定原神路径（目录或 exe），留空 = 自动查找。")
@@ -86,6 +91,15 @@ public final class CloudConfig {
             return USE_CLOUD.get();
         } catch (Throwable notLoadedYet) {
             return true;
+        }
+    }
+
+    /** 先放歌几秒再打开云原神（秒）。 */
+    public static int videoDelaySeconds() {
+        try {
+            return VIDEO_DELAY.get();
+        } catch (Throwable notLoadedYet) {
+            return 4;
         }
     }
 
