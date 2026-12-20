@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * 崩溃报错界面。
  *
- * <p>和原版崩溃不一样：这里**不会关闭游戏**，只是把 "Never gonna give you up..."
+ * <p>和原版崩溃不一样：这里**不会关闭游戏**，只是把 "诶？云朵？哒哒哒哒哒，好想玩原神，云原神！当当当当当，看精彩纷纷，云原神！"
  * 摆在屏幕上（完整崩溃报告照样写进 {@code crash-reports/} 和日志），
  * 然后原神在后台启动。</p>
  */
@@ -28,7 +28,7 @@ public final class GenshinCrashScreen extends Screen {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public static final Component TITLE =
-            Component.literal("Never gonna give you up...").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+            Component.literal("诶？云朵？").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
 
     private final String reason;
     private MultiLineLabel body;
@@ -42,8 +42,8 @@ public final class GenshinCrashScreen extends Screen {
     protected void init() {
         LOGGER.info("[Cloud Crash] 报错界面已显示：{}（游戏保持运行）", TITLE.getString());
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("Never gonna let you down,").withStyle(ChatFormatting.GOLD));
-        lines.add(Component.literal("Never gonna run around and desert you...").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.literal("哒哒哒哒哒，好想玩原神，云原神！").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.literal("当当当当当，看精彩纷纷，云原神！").withStyle(ChatFormatting.GOLD));
         lines.add(Component.empty());
         lines.add(Component.literal(this.reason).withStyle(ChatFormatting.WHITE));
         lines.add(Component.literal("游戏没有关闭 —— 因为原神更重要。").withStyle(ChatFormatting.GRAY));

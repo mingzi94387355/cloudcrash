@@ -19,7 +19,7 @@ import org.slf4j.Logger;
  *   <li>游戏启动阶段（{@link FMLCommonSetupEvent}）：Windows 环境去注册表里查找原神安装路径。</li>
  *   <li>客户端每 tick 看一眼玩家是不是真的看到了云（{@link CloudSight}）——
  *       在露天的地方抬头看天，且没把"云"这个画质选项关掉。</li>
- *   <li>看到了 -&gt; 报错 "Never gonna give you up..."（游戏不关闭）+ 放歌 + 原神，启动！</li>
+ *   <li>看到了 -&gt; 报错 "诶？云朵？哒哒哒哒哒，好想玩原神，云原神！当当当当当，看精彩纷纷，云原神！"（游戏不关闭）+ 放歌 + 原神，启动！</li>
  * </ol>
  */
 @Mod(cloudcrash.MOD_ID)
