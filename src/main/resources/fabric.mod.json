@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "cloudcrash",
+  "version": "${version}",
+  "name": "Cloud Crash",
+  "description": "看到云朵就崩溃，然后原神，启动！",
+  "authors": [
+    "mingzi_94387355",
+    "deepseek"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.chapple.cloudcrash.CloudCrashClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

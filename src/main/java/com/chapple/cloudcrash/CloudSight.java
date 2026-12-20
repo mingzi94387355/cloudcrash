@@ -1,15 +1,15 @@
 package com.chapple.cloudcrash;
 
-import net.minecraft.client.CloudStatus;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.CloudRenderMode;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
+import net.minecraft.world.RaycastContext;
 
 /**
  * 判断“现在算不算看到云朵了”。
@@ -36,38 +36,39 @@ public final class CloudSight {
     }
 
     /** 看到云就返回一句给人看的理由，没看到返回 {@code null}。只该在客户端主线程调用。 */
-    public static String check(Minecraft minecraft) {
-        ClientLevel level = minecraft.level;
-        if (level == null || minecraft.player == null) {
+    public static String check(MinecraftClient client) {
+        ClientWorld world = client.world;
+        if (world == null || client.player == null) {
             return null;
         }
         // 玩家自己把云关了，那就别打扰他
-        if (minecraft.options.getCloudsType() == CloudStatus.OFF) {
+        if (client.options.getCloudRenderModeValue() == CloudRenderMode.OFF) {
             return null;
         }
         // 没有云的维度（下界、末地）直接跳过
-        float cloudHeight = level.effects().getCloudHeight();
-        if (Float.isNaN(cloudHeight) || !level.dimensionType().hasSkyLight()) {
+        float cloudHeight = world.getDimensionEffects().getCloudsHeight();
+        if (Float.isNaN(cloudHeight) || !world.getDimension().hasSkyLight()) {
             return null;
         }
 
-        Entity camera = minecraft.getCameraEntity() != null ? minecraft.getCameraEntity() : minecraft.player;
-        Vec3 eye = camera.getEyePosition();
+        Entity camera = client.cameraEntity != null ? client.cameraEntity : client.player;
+        Vec3d eye = camera.getEyePos();
 
         // 头顶得是露天的：眼睛在地表以上才算
-        int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(eye.x), Mth.floor(eye.z));
+        int surface = world.getTopY(Heightmap.Type.MOTION_BLOCKING,
+                MathHelper.floor(eye.x), MathHelper.floor(eye.z));
         if (eye.y < surface) {
             return null;
         }
 
         int cloudY = Math.round(cloudHeight);
-        float pitch = camera.getViewXRot(1.0F);
+        float pitch = camera.getPitch();
         if (!seesCloud(pitch, cloudY, eye.y, CloudConfig.lookUpAngle())) {
             return null;
         }
 
         // 角度够了，再看视线有没有被方块挡住（山、树、屋顶、墙……）
-        if (!hasClearPathToClouds(level, camera, eye, cloudY)) {
+        if (!hasClearPathToClouds(world, camera, eye, cloudY)) {
             return null;
         }
 
@@ -80,10 +81,10 @@ public final class CloudSight {
     /**
      * 从眼睛沿着视线方向打到云层，中途撞到方块就算视线被挡住了。
      *
-     * <p>用 {@link ClipContext.Block#VISUAL}（看着会挡住的东西就算挡住），
-     * 水之类的不算（{@link ClipContext.Fluid#NONE}）。</p>
+     * <p>用 {@link RaycastContext.ShapeType#VISUAL}（看着会挡住的东西就算挡住），
+     * 水之类的不算（{@link RaycastContext.FluidHandling#NONE}）。</p>
      */
-    static boolean hasClearPathToClouds(ClientLevel level, Entity camera, Vec3 eye, int cloudY) {
+    static boolean hasClearPathToClouds(ClientWorld world, Entity camera, Vec3d eye, int cloudY) {
         // 人已经在云层里了（比如创造飞行贴着云层），那肯定看得见
         if (eye.y >= cloudY && eye.y <= cloudY + CLOUD_THICKNESS) {
             return true;
@@ -92,7 +93,7 @@ public final class CloudSight {
         boolean aboveClouds = eye.y > cloudY + CLOUD_THICKNESS;
         double targetY = aboveClouds ? cloudY + CLOUD_THICKNESS : cloudY;
 
-        Vec3 look = camera.getViewVector(1.0F);
+        Vec3d look = camera.getRotationVec(1.0F);
         if (Math.abs(look.y) < 1.0E-4) {
             return false; // 平视，射线永远够不到云层
         }
@@ -102,9 +103,9 @@ public final class CloudSight {
         }
         distance = Math.min(distance, MAX_RAY_LENGTH);
 
-        Vec3 end = eye.add(look.scale(distance));
-        BlockHitResult hit = level.clip(new ClipContext(
-                eye, end, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, camera));
+        Vec3d end = eye.add(look.multiply(distance));
+        BlockHitResult hit = world.raycast(new RaycastContext(
+                eye, end, RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, camera));
         return hit.getType() == HitResult.Type.MISS;
     }
 

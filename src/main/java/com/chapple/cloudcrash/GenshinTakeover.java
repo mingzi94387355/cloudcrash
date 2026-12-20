@@ -1,9 +1,7 @@
 package com.chapple.cloudcrash;
 
-import com.mojang.logging.LogUtils;
-import net.minecraft.CrashReport;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import org.slf4j.Logger;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.util.crash.CrashReport;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,7 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 看到云之后干的活：报错（游戏不关闭）+ 放歌 + 启动原神。
+ * 看到云之后干的活：报错（游戏不关闭）+ 放歌 + 打开云原神。
  */
 public final class GenshinTakeover {
 
@@ -20,8 +18,6 @@ public final class GenshinTakeover {
 
     /** 报错时顺便放的那首歌。 */
     public static final String VIDEO_URL = "https://www.bilibili.com/video/BV1ic411D7xo/";
-
-    private static final Logger LOGGER = LogUtils.getLogger();
 
     /** 报错流程只跑一次。 */
     private static final AtomicBoolean FIRED = new AtomicBoolean(false);
@@ -40,7 +36,7 @@ public final class GenshinTakeover {
     /** 在游戏启动阶段调用：Windows 环境就去注册表里查找原神路径。 */
     public static void lookupGenshinDuringStartup() {
         if (!GenshinLocator.isWindows()) {
-            LOGGER.info("[Cloud Crash] 当前不是 Windows 环境，跳过注册表查找");
+            CloudCrash.LOGGER.info("[Cloud Crash] 当前不是 Windows 环境，跳过注册表查找");
             return;
         }
         if (!PRELOOKUP_DONE.compareAndSet(false, true)) {
@@ -50,12 +46,12 @@ public final class GenshinTakeover {
             Optional<Path> found = GenshinLocator.findGenshin();
             genshinExe = found.orElse(null);
             if (found.isPresent()) {
-                LOGGER.info("[Cloud Crash] 启动阶段注册表查找完成: {}", found.get());
+                CloudCrash.LOGGER.info("[Cloud Crash] 启动阶段注册表查找完成: {}", found.get());
             } else {
-                LOGGER.info("[Cloud Crash] 启动阶段注册表查找完成: 未找到原神");
+                CloudCrash.LOGGER.info("[Cloud Crash] 启动阶段注册表查找完成: 未找到原神");
             }
         } catch (Throwable t) {
-            LOGGER.error("[Cloud Crash] 注册表查找出错，稍后会再试一次", t);
+            CloudCrash.LOGGER.error("[Cloud Crash] 注册表查找出错，稍后会再试一次", t);
             PRELOOKUP_DONE.set(false);
         }
     }
@@ -83,34 +79,39 @@ public final class GenshinTakeover {
         return FIRED.get();
     }
 
+    /** 这个模组只在客户端跑（fabric.mod.json 里 environment = client）。 */
+    private static boolean isClient() {
+        return FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT;
+    }
+
     /**
      * 该崩了。
      *
-     * <p>注意这里刻意不调用 {@code Minecraft.crash()}：1.20.1 下它写完报告就退游戏，
-     * 原神还没起来窗口就没了。所以自己写崩溃报告 + 自己显示界面，游戏保持运行。</p>
+     * <p>注意这里刻意不调用原版的崩溃退出：那样写完报告就退游戏，原神还没起来窗口就没了。
+     * 所以自己写崩溃报告 + 自己显示界面，游戏保持运行。</p>
      */
     public static void takeOver(String reason) {
-        if (!CloudConfig.enabled() || FMLEnvironment.dist.isDedicatedServer()) {
+        if (!CloudConfig.enabled() || !isClient()) {
             return;
         }
         if (!FIRED.compareAndSet(false, true)) {
             return;
         }
 
-        LOGGER.error("================================================");
-        LOGGER.error("[Cloud Crash] {}", reason);
-        LOGGER.error("[Cloud Crash] {}", CRASH_MESSAGE);
-        LOGGER.error("================================================");
+        CloudCrash.LOGGER.error("================================================");
+        CloudCrash.LOGGER.error("[Cloud Crash] {}", reason);
+        CloudCrash.LOGGER.error("[Cloud Crash] {}", CRASH_MESSAGE);
+        CloudCrash.LOGGER.error("================================================");
 
         RuntimeException error = new CloudCrashException(CRASH_MESSAGE + " （" + reason + "）");
-        CrashReport report = CrashReport.forThrowable(error, "Cloud Crash");
+        CrashReport report = CrashReport.create(error, "Cloud Crash");
 
         ClientCrashPresenter.present(report, reason);
 
         if (CloudConfig.reactEnabled()) {
             runAsync("Cloud Crash - react", GenshinTakeover::react);
         } else {
-            LOGGER.info("[Cloud Crash] react_enable = false，只报错，不做任何动作");
+            CloudCrash.LOGGER.info("[Cloud Crash] react_enable = false，只报错，不做任何动作");
         }
     }
 
@@ -122,7 +123,7 @@ public final class GenshinTakeover {
         // 所以先让视频在“前台”播几秒，再去开云原神。
         int delay = CloudConfig.videoDelaySeconds();
         if (delay > 0) {
-            LOGGER.info("[Cloud Crash] 等 {} 秒让视频先播起来，再打开云原神", delay);
+            CloudCrash.LOGGER.info("[Cloud Crash] 等 {} 秒让视频先播起来，再打开云原神", delay);
             try {
                 Thread.sleep(delay * 1000L);
             } catch (InterruptedException interrupted) {
@@ -144,20 +145,20 @@ public final class GenshinTakeover {
     public static void launchGenshinNow() {
         try {
             if (CloudConfig.useCloud()) {
-                LOGGER.info("[Cloud Crash] 默认打开云原神: {}", GenshinLocator.CLOUD_URL);
+                CloudCrash.LOGGER.info("[Cloud Crash] 默认打开云原神: {}", GenshinLocator.CLOUD_URL);
                 GenshinActions.openBrowser(GenshinLocator.CLOUD_URL);
                 return;
             }
 
             if (!GenshinLocator.isWindows()) {
-                LOGGER.info("[Cloud Crash] 非 Windows 环境 -> 打开云原神");
+                CloudCrash.LOGGER.info("[Cloud Crash] 非 Windows 环境 -> 打开云原神");
                 GenshinActions.openBrowser(GenshinLocator.CLOUD_URL);
                 return;
             }
 
             Optional<Path> found = genshin();
             if (found.isEmpty()) {
-                LOGGER.info("[Cloud Crash] 没找到原神安装路径 -> 打开原神下载页");
+                CloudCrash.LOGGER.info("[Cloud Crash] 没找到原神安装路径 -> 打开原神下载页");
                 GenshinActions.openBrowser(GenshinLocator.DOWNLOAD_URL);
                 return;
             }
@@ -169,7 +170,7 @@ public final class GenshinTakeover {
                 GenshinActions.launchGenshin(path);
             }
         } catch (Throwable t) {
-            LOGGER.error("[Cloud Crash] 打开原神/浏览器时出错", t);
+            CloudCrash.LOGGER.error("[Cloud Crash] 打开原神/浏览器时出错", t);
         }
     }
 

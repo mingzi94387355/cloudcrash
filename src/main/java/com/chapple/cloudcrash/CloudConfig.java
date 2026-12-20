@@ -1,124 +1,120 @@
 package com.chapple.cloudcrash;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
- * 配置文件：{@code config/cloudcrash-common.toml}
+ * 配置文件：{@code config/cloudcrash.json}
+ *
+ * <p>字段跟 Forge 版 {@code cloudcrash-common.toml} 里的一一对应（名字都一样），
+ * 只是从 TOML 换成了 JSON —— Fabric 这边没有 ForgeConfigSpec，就自己读写一个文件。</p>
  */
 public final class CloudConfig {
 
-    public static final ForgeConfigSpec SPEC;
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            .disableHtmlEscaping()
+            .create();
+    private static final String FILE_NAME = "cloudcrash.json";
 
-    private static final ForgeConfigSpec.BooleanValue ENABLE;
-    private static final ForgeConfigSpec.IntValue LOOK_UP_ANGLE;
-    private static final ForgeConfigSpec.BooleanValue REACT_ENABLE;
-    private static final ForgeConfigSpec.BooleanValue USE_CLOUD;
-    private static final ForgeConfigSpec.IntValue VIDEO_DELAY;
-    private static final ForgeConfigSpec.ConfigValue<String> GENSHIN_PATH;
-    private static final ForgeConfigSpec.BooleanValue PREFER_LAUNCHER;
+    // ---------------------------------------------------------------
+    // 配置字段（默认值和 Forge 版一致）
+    // ---------------------------------------------------------------
 
-    static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+    /** 总开关，false = 什么都不做。 */
+    public boolean enable = true;
+    /** 抬头多少度以上算“看到云朵”，默认 20。 */
+    public int look_up_angle = 20;
+    /** 报错后是否启动原神 / 打开浏览器。 */
+    public boolean react_enable = true;
+    /** 默认打开云原神网页；false = 启动本地原神。 */
+    public boolean use_cloud = true;
+    /** 先放歌几秒再打开云原神，免得 B 站被挤到后台不自动播放；0 = 不等待。 */
+    public int video_delay = 4;
+    /** 手动指定原神路径（目录或 exe），留空 = 自动查找。 */
+    public String genshin_path = "";
+    /** true = 优先启动启动器 launcher.exe。 */
+    public boolean prefer_launcher = false;
 
-        builder.comment("Cloud Crash 配置。").push("cloudcrash");
-
-        ENABLE = builder
-                .comment("总开关，false = 什么都不做。")
-                .define("enable", true);
-
-        LOOK_UP_ANGLE = builder
-                .comment("抬头多少度以上算“看到云朵”，默认 20。")
-                .defineInRange("look_up_angle", 20, -90, 90);
-
-        REACT_ENABLE = builder
-                .comment("报错后是否启动原神 / 打开浏览器。")
-                .define("react_enable", true);
-
-        USE_CLOUD = builder
-                .comment("默认打开云原神网页；false = 启动本地原神。")
-                .define("use_cloud", true);
-
-        VIDEO_DELAY = builder
-                .comment("先放歌几秒再打开云原神，免得 B 站被挤到后台不自动播放；0 = 不等待。")
-                .defineInRange("video_delay", 4, 0, 30);
-
-        GENSHIN_PATH = builder
-                .comment("手动指定原神路径（目录或 exe），留空 = 自动查找。")
-                .define("genshin_path", "");
-
-        PREFER_LAUNCHER = builder
-                .comment("true = 优先启动启动器 launcher.exe。")
-                .define("prefer_launcher", false);
-
-        builder.pop();
-
-        SPEC = builder.build();
-    }
+    private static CloudConfig instance = new CloudConfig();
+    private static boolean loaded = false;
 
     private CloudConfig() {
     }
 
-    /** 总开关；配置文件还没加载时当作开着。 */
-    public static boolean enabled() {
+    // ---------------------------------------------------------------
+    // 读写
+    // ---------------------------------------------------------------
+
+    /** 读配置；文件不存在就写一份默认的出来；字段缺了就用默认值（Gson 会自动处理）。 */
+    public static void load() {
+        Path path = FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
         try {
-            return ENABLE.get();
-        } catch (Throwable notLoadedYet) {
-            return true;
+            if (Files.isRegularFile(path)) {
+                String json = Files.readString(path, StandardCharsets.UTF_8);
+                CloudConfig parsed = GSON.fromJson(json, CloudConfig.class);
+                if (parsed != null) {
+                    instance = parsed;
+                }
+                loaded = true;
+                CloudCrash.LOGGER.info("[Cloud Crash] 已读取配置 {}", path);
+            } else {
+                Files.createDirectories(path.getParent());
+                save(path);
+                loaded = true;
+                CloudCrash.LOGGER.info("[Cloud Crash] 没找到配置，已生成默认配置 {}", path);
+            }
+        } catch (Throwable t) {
+            CloudCrash.LOGGER.warn("[Cloud Crash] 读取配置失败，先用默认值: {}", t.toString());
         }
     }
 
-    /** 抬头多少度以上算看到云。 */
+    private static void save(Path path) throws java.io.IOException {
+        Files.writeString(path, GSON.toJson(instance), StandardCharsets.UTF_8);
+    }
+
+    // ---------------------------------------------------------------
+    // 给代码用的取值方法
+    // ---------------------------------------------------------------
+
+    /** 总开关；还没加载配置时当作开着。 */
+    public static boolean enabled() {
+        return instance.enable;
+    }
+
+    /** 抬头多少度以上算看到云（限幅到 -90 ~ 90）。 */
     public static int lookUpAngle() {
-        try {
-            return LOOK_UP_ANGLE.get();
-        } catch (Throwable notLoadedYet) {
-            return 20;
-        }
+        return Math.max(-90, Math.min(90, instance.look_up_angle));
     }
 
     /** 报错后要不要真的去启动原神 / 打开网页。 */
     public static boolean reactEnabled() {
-        try {
-            return REACT_ENABLE.get();
-        } catch (Throwable notLoadedYet) {
-            return true;
-        }
+        return instance.react_enable;
     }
 
     /** 默认打开云原神网页（true），还是启动本地原神（false）。 */
     public static boolean useCloud() {
-        try {
-            return USE_CLOUD.get();
-        } catch (Throwable notLoadedYet) {
-            return true;
-        }
+        return instance.use_cloud;
     }
 
-    /** 先放歌几秒再打开云原神（秒）。 */
+    /** 先放歌几秒再打开云原神（秒，限幅到 0 ~ 30）。 */
     public static int videoDelaySeconds() {
-        try {
-            return VIDEO_DELAY.get();
-        } catch (Throwable notLoadedYet) {
-            return 4;
-        }
+        return Math.max(0, Math.min(30, instance.video_delay));
     }
 
     /** 手动指定的原神路径，没填就是空串。 */
     public static String genshinPath() {
-        try {
-            String value = GENSHIN_PATH.get();
-            return value == null ? "" : value;
-        } catch (Throwable notLoadedYet) {
-            return "";
-        }
+        return instance.genshin_path == null ? "" : instance.genshin_path;
     }
 
     /** 是否优先启动启动器。 */
     public static boolean preferLauncher() {
-        try {
-            return PREFER_LAUNCHER.get();
-        } catch (Throwable notLoadedYet) {
-            return false;
-        }
+        return instance.prefer_launcher;
     }
 }

@@ -1,6 +1,5 @@
 package com.chapple.cloudcrash;
 
-import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 
 import java.awt.Desktop;
@@ -17,7 +16,7 @@ import java.util.Locale;
  */
 public final class GenshinActions {
 
-    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Logger LOGGER = CloudCrash.LOGGER;
 
     private GenshinActions() {
     }

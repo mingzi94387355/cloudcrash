@@ -1,6 +1,5 @@
 package com.chapple.cloudcrash;
 
-import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 
 import java.io.ByteArrayOutputStream;
@@ -43,7 +42,7 @@ public final class GenshinLocator {
     /** 报错时顺便放的那首歌（Never gonna give you up）。 */
     public static final String RICKROLL_URL = "https://www.bilibili.com/video/BV1GJ411x7h7/";
 
-    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Logger LOGGER = CloudCrash.LOGGER;
 
     /** 单次 reg query 的超时时间（管道方式）：超过就认为这个环境下管道读不出来，改用临时文件。 */
     private static final long QUERY_TIMEOUT_MS = 1000L;
