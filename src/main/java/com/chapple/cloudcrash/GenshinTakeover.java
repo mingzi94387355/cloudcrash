@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class GenshinTakeover {
 
     /** 崩溃报错台词。 */
-    public static final String CRASH_MESSAGE = "Never gonna give you up...";
+    public static final String CRASH_MESSAGE = "诶？云朵？哒哒哒哒哒，好想玩原神，云原神！当当当当当，看精彩纷纷，云原神！";
 
     /** 报错时顺便放的那首歌。 */
     public static final String VIDEO_URL = "https://www.bilibili.com/video/BV1ic411D7xo/";
